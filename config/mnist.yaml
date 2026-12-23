@@ -1,0 +1,126 @@
+name: mnist
+seed: 42
+
+paths:
+  data: data/
+  train: ${paths.data}
+  val: ${paths.data}
+  output: outputs/${name}
+  pretrained: null  # Model weights only, for a new run
+  resume: auto      # auto, null, or a full checkpoint path
+
+model:
+  _target_: src.mnist.MLP
+  hidden_dim: 256
+  num_classes: 10
+
+data:
+  train:
+    _target_: src.mnist.get_loader
+    root: ${paths.train}
+    train: true
+    batch_size: 128  # Per process, before gradient accumulation
+    num_workers: 4
+    shuffle: true
+    drop_last: true
+    pin_memory: true
+    persistent_workers: true
+    prefetch_factor: 2
+    seed: ${seed}
+
+  val:
+    _target_: src.mnist.get_loader
+    root: ${paths.val}
+    train: false
+    batch_size: 256
+    num_workers: 4
+    shuffle: false
+    drop_last: false
+    pin_memory: true
+    persistent_workers: true
+    prefetch_factor: 2
+    seed: ${seed}
+
+train:
+  iterations: 10000  # Successful optimizer updates
+  accumulation_steps: 1
+  precision: fp32    # fp32, fp16, or bf16
+  grad_clip: null    # Maximum gradient norm
+  ema_decay: null    # Set to 0.999 to evaluate averaged weights
+  compile: false
+
+  strict_loading: true
+  freeze: []         # Module paths, e.g. [backbone, encoder]
+
+  criterion:
+    _target_: torch.nn.CrossEntropyLoss
+    label_smoothing: 0.0
+    ignore_index: -100
+    reduction: mean
+
+  optimizer:
+    _target_: torch.optim.AdamW
+    lr: 0.001
+    betas: [0.9, 0.999]
+    eps: 1.0e-8
+    weight_decay: 0.01
+    amsgrad: false
+    maximize: false
+    foreach: null
+    fused: null
+
+  # Replace [] with a list of overrides. First matching pattern wins.
+  param_groups: []
+  #   - pattern: backbone.*
+  #     lr: 0.00001
+  #     weight_decay: 0.001
+  #   - pattern: decoder.*
+  #     lr: 0.0001
+
+  scheduler:
+    _target_: torch.optim.lr_scheduler.CosineAnnealingLR
+    T_max: ${sub:${train.iterations},${train.warmup_steps}}
+    eta_min: 0.000001
+
+  warmup_steps: 0
+  warmup_start_factor: 0.01
+
+  ddp:
+    find_unused_parameters: false
+    broadcast_buffers: true
+    gradient_as_bucket_view: true
+    static_graph: false
+    bucket_cap_mb: 25
+
+  checkpoint:
+    every: 1000
+    keep_last_n: 2
+    save_best: true
+    monitor: accuracy  # Key returned by validation
+    mode: max          # min or max
+
+  logging:
+    every: 100
+    tensorboard: true
+
+eval:
+  every: 500
+  at_start: false
+  max_batches: null  # Per process
+
+  metrics:
+    _target_: src.mnist.evaluate
+    _partial_: true
+
+  visualize: null
+  # visualize:
+  #   _target_: src.mnist.visualize
+  #   _partial_: true
+
+defaults:
+  - override hydra/job_logging: disabled
+
+hydra:
+  output_subdir: null
+  run:
+    dir: .

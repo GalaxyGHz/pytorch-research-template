@@ -1,0 +1,46 @@
+# Local data and training artifacts
+/data/
+/datasets/
+/outputs/
+/results/
+/runs/
+/logs/
+/weights/
+/checkpoints/
+/multirun/
+.hydra/
+wandb/
+tensorboard/
+events.out.tfevents.*
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.log
+slurm-*.out
+slurm-*.err
+torch_compile_debug/
+
+# Python environments and caches
+.venv/
+venv/
+env/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Editor and OS files
+.vscode/
+.idea/
+*.swp
+*.tmp
+.DS_Store
+Thumbs.db
